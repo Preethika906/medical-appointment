@@ -1,0 +1,315 @@
+import java.util.*;
+import java.util.regex.*;
+import java.text.SimpleDateFormat;
+
+// -------------------- Appointment Class --------------------
+class Appointment {
+    String patientName, doctorName, date, time;
+
+    public Appointment(String patientName, String doctorName, String date, String time) {
+        this.patientName = patientName;
+        this.doctorName = doctorName;
+        this.date = date;
+        this.time = time;
+    }
+
+    public String toString() {
+        return "Doctor: " + doctorName + " | Date: " + date + " | Time: " + time;
+    }
+}
+
+// -------------------- Booking Class --------------------
+class Booking {
+    private static final Pattern namePattern = Pattern.compile("^[A-Za-z .'-]+$");
+    private static final String[] doctors = {"Dr. Kumar", "Dr. Priya", "Dr. David", "Dr. Anitha"};
+    private final Scanner sc;
+    private final ArrayList<Appointment> allAppointments;
+    private final HashMap<String, ArrayList<Appointment>> patientAppointments;
+    private String currentPatientName = null;
+
+    public Booking(Scanner sc, ArrayList<Appointment> allAppointments,
+                   HashMap<String, ArrayList<Appointment>> patientAppointments) {
+        this.sc = sc;
+        this.allAppointments = allAppointments;
+        this.patientAppointments = patientAppointments;
+    }
+
+    private String readValidName() {
+        while (true) {
+            System.out.print("Enter your full name: ");
+            String name = sc.nextLine().trim();
+            if (!namePattern.matcher(name).matches()) {
+                System.out.println("Invalid name! Use only letters and spaces.");
+                continue;
+            }
+            currentPatientName = name;
+            return name;
+        }
+    }
+
+    public void bookAppointment() {
+        if (currentPatientName == null) readValidName();
+
+        System.out.println("\nAvailable Doctors:");
+        for (int i = 0; i < doctors.length; i++)
+            System.out.println((i + 1) + ". " + doctors[i]);
+
+        int docChoice;
+        while (true) {
+            System.out.print("Choose doctor (1-4): ");
+            try {
+                docChoice = Integer.parseInt(sc.nextLine());
+                if (docChoice < 1 || docChoice > doctors.length) throw new Exception();
+                break;
+            } catch (Exception e) {
+                System.out.println("Invalid choice. Enter number between 1-4.");
+            }
+        }
+        String doctorName = doctors[docChoice - 1];
+
+        String date = new SimpleDateFormat("dd/MM/yyyy").format(new Date());
+        System.out.println("Date set to today: " + date);
+
+        String time;
+        while (true) {
+            System.out.print("Enter time (hh:mm AM/PM): ");
+            time = sc.nextLine().trim().toUpperCase();
+            if (time.matches("^(0?[1-9]|1[0-2]):[0-5][0-9] [AP]M$")) break;
+            System.out.println("Invalid format. Try again (example: 09:30 AM).");
+        }
+
+        for (Appointment a : allAppointments) {
+            if (a.doctorName.equalsIgnoreCase(doctorName) && a.date.equals(date) && a.time.equals(time)) {
+                System.out.println("That slot is already booked!");
+                return;
+            }
+        }
+
+        Appointment newApp = new Appointment(currentPatientName, doctorName, date, time);
+        allAppointments.add(newApp);
+        patientAppointments.computeIfAbsent(currentPatientName.toLowerCase(), k -> new ArrayList<>()).add(newApp);
+
+        System.out.println("✅ Appointment booked successfully!");
+        System.out.println(newApp);
+    }
+
+    public String getCurrentPatientName() {
+        return currentPatientName;
+    }
+}
+
+// -------------------- View Appointment Class --------------------
+class ViewAppointment {
+    private final Scanner sc;
+    private final HashMap<String, ArrayList<Appointment>> patientAppointments;
+    private final Booking bookingRef;
+
+    public ViewAppointment(Scanner sc, HashMap<String, ArrayList<Appointment>> patientAppointments, Booking bookingRef) {
+        this.sc = sc;
+        this.patientAppointments = patientAppointments;
+        this.bookingRef = bookingRef;
+    }
+
+    public void viewMyAppointments() {
+        String name = bookingRef.getCurrentPatientName();
+        if (name == null) {
+            System.out.println("Please book or enter your name first!");
+            return;
+        }
+
+        String key = name.toLowerCase();
+        if (!patientAppointments.containsKey(key) || patientAppointments.get(key).isEmpty()) {
+            System.out.println("No appointments found.");
+            return;
+        }
+
+        System.out.println("\nYour Appointments:");
+        for (Appointment a : patientAppointments.get(key)) System.out.println("- " + a);
+    }
+}
+
+// -------------------- Cancel Appointment Class --------------------
+class Cancel {
+    private final Scanner sc;
+    private final ArrayList<Appointment> allAppointments;
+    private final HashMap<String, ArrayList<Appointment>> patientAppointments;
+    private final Booking bookingRef;
+
+    public Cancel(Scanner sc, ArrayList<Appointment> allAppointments,
+                  HashMap<String, ArrayList<Appointment>> patientAppointments, Booking bookingRef) {
+        this.sc = sc;
+        this.allAppointments = allAppointments;
+        this.patientAppointments = patientAppointments;
+        this.bookingRef = bookingRef;
+    }
+
+    public void cancelAppointment() {
+        String name = bookingRef.getCurrentPatientName();
+        if (name == null) {
+            System.out.println("Please book or enter your name first!");
+            return;
+        }
+
+        String key = name.toLowerCase();
+        if (!patientAppointments.containsKey(key) || patientAppointments.get(key).isEmpty()) {
+            System.out.println("No appointments found.");
+            return;
+        }
+
+        ArrayList<Appointment> list = patientAppointments.get(key);
+        for (int i = 0; i < list.size(); i++) System.out.println((i + 1) + ". " + list.get(i));
+
+        System.out.print("Enter number to cancel (0 to exit): ");
+        int ch = Integer.parseInt(sc.nextLine());
+        if (ch == 0) return;
+
+        if (ch < 1 || ch > list.size()) {
+            System.out.println("Invalid choice!");
+            return;
+        }
+
+        Appointment appt = list.get(ch - 1);
+        list.remove(appt);
+        allAppointments.remove(appt);
+        System.out.println("✅ Appointment cancelled.");
+    }
+}
+
+// -------------------- Admin Class --------------------
+class Admin {
+    private final Scanner sc;
+    private final ArrayList<Appointment> allAppointments;
+    private static final String ADMIN_USERNAME = "admin";
+    private static final String ADMIN_PASSWORD = "admin123";
+
+    public Admin(Scanner sc, ArrayList<Appointment> allAppointments) {
+        this.sc = sc;
+        this.allAppointments = allAppointments;
+    }
+
+    public void adminLogin() {
+        System.out.print("Enter admin username: ");
+        String username = sc.nextLine().trim();
+
+        System.out.print("Enter password: ");
+        String password = sc.nextLine().trim();
+
+        if (!username.equals(ADMIN_USERNAME) || !password.equals(ADMIN_PASSWORD)) {
+            System.out.println("❌ Incorrect username or password!");
+            return;
+        }
+
+        System.out.println("\n✅ Admin login successful!");
+        System.out.println("\n--- All Bookings ---");
+        if (allAppointments.isEmpty()) System.out.println("No bookings yet.");
+        else for (Appointment a : allAppointments)
+            System.out.println("Patient: " + a.patientName + " | " + a);
+    }
+}
+
+// -------------------- Doctor Class --------------------
+class Doctor {
+    private final Scanner sc;
+    private final ArrayList<Appointment> allAppointments;
+
+    private static final HashMap<String, String> doctorPasswords = new HashMap<>();
+
+    static {
+        doctorPasswords.put("drkumar", "kumar123");
+        doctorPasswords.put("drpriya", "priya123");
+        doctorPasswords.put("drdavid", "david123");
+        doctorPasswords.put("dranitha", "anitha123");
+    }
+
+    public Doctor(Scanner sc, ArrayList<Appointment> allAppointments) {
+        this.sc = sc;
+        this.allAppointments = allAppointments;
+    }
+
+    public void doctorLogin() {
+        System.out.print("Enter your doctor username (e.g., drkumar): ");
+        String docUser = sc.nextLine().trim().toLowerCase();
+
+        if (!doctorPasswords.containsKey(docUser)) {
+            System.out.println("❌ Doctor not found!");
+            return;
+        }
+
+        System.out.print("Enter password: ");
+        String pass = sc.nextLine().trim();
+
+        if (!doctorPasswords.get(docUser).equals(pass)) {
+            System.out.println("❌ Incorrect password!");
+            return;
+        }
+
+        System.out.println("\n✅ Login successful!");
+        viewDoctorAppointments(docUser);
+    }
+
+    private void viewDoctorAppointments(String docUser) {
+        boolean found = false;
+        for (Appointment a : allAppointments) {
+            String nameCheck = a.doctorName.replace("Dr. ", "").toLowerCase();
+            if (docUser.contains(nameCheck)) {
+                if (!found) System.out.println("\nYour Appointments:");
+                System.out.println("Patient: " + a.patientName + " | Date: " + a.date + " | Time: " + a.time);
+                found = true;
+            }
+        }
+        if (!found) System.out.println("No appointments found for " + docUser);
+    }
+}
+
+// -------------------- Main --------------------
+public class Main {
+    private static final Scanner sc = new Scanner(System.in);
+    private static final ArrayList<Appointment> allAppointments = new ArrayList<>();
+    private static final HashMap<String, ArrayList<Appointment>> patientAppointments = new HashMap<>();
+
+    public static void main(String[] args) {
+        while (true) {
+            System.out.println("\n=== MEDICAL APPOINTMENT SYSTEM ===");
+            System.out.println("1. Patient");
+            System.out.println("2. Doctor");
+            System.out.println("3. Admin");
+            System.out.println("4. Exit");
+            System.out.print("Select your role (1-4): ");
+            String choice = sc.nextLine().trim();
+
+            switch (choice) {
+                case "1": patientMenu(); break;
+                case "2": new Doctor(sc, allAppointments).doctorLogin(); break;
+                case "3": new Admin(sc, allAppointments).adminLogin(); break;
+                case "4":
+                    System.out.println("Thank you for using the system!");
+                    return;
+                default: System.out.println("Invalid choice. Try again.");
+            }
+        }
+    }
+
+    private static void patientMenu() {
+        Booking booking = new Booking(sc, allAppointments, patientAppointments);
+        ViewAppointment view = new ViewAppointment(sc, patientAppointments, booking);
+        Cancel cancel = new Cancel(sc, allAppointments, patientAppointments, booking);
+
+        while (true) {
+            System.out.println("\n--- PATIENT MENU ---");
+            System.out.println("1. Book Appointment");
+            System.out.println("2. View My Appointments");
+            System.out.println("3. Cancel Appointment");
+            System.out.println("4. Back to Main Menu");
+            System.out.print("Enter your choice: ");
+            String ch = sc.nextLine().trim();
+
+            switch (ch) {
+                case "1": booking.bookAppointment(); break;
+                case "2": view.viewMyAppointments(); break;
+                case "3": cancel.cancelAppointment(); break;
+                case "4": return;
+                default: System.out.println("Invalid option!");
+            }
+        }
+    }
+}
